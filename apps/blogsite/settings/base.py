@@ -190,7 +190,10 @@ WSGI_APPLICATION = 'blogsite.wsgi.application'
 # see https://github.com/jacobian/dj-database-url
 # Configure your database from DATABASE_URL env var
 DATABASES = {
-    'default': dj_database_url.config(default=f"sqlite:///{BASE_DIR.parent / 'data/blogsite.db'}", conn_max_age=60)
+    # A kept connection dies when Postgres restarts (e.g. a package update on the server). Without the check the
+    # next request on it fails with a 500; with it Django opens a new connection instead.
+    'default': dj_database_url.config(default=f"sqlite:///{BASE_DIR.parent / 'data/blogsite.db'}", conn_max_age=60,
+                                      conn_health_checks=True)
 }
 
 # Password validation
