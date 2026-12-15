@@ -7,6 +7,6 @@ gunicorn
 markdown
 mozilla-django-oidc
 psycopg[c]
-wagtail==8.1
+wagtail==8.1.1
 whitenoise
 requests

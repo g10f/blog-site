@@ -18,7 +18,7 @@ cffi==2.1.1
     # via cryptography
 charset-normalizer==3.5.2
     # via requests
-cryptography==50.0.2
+cryptography==51.0.1
     # via mozilla-django-oidc
 defusedxml==0.7.1
     # via willow
@@ -90,9 +90,9 @@ pillow==13.0.0
     #   wagtail
 pillow-heif==1.9.0
     # via willow
-psycopg==3.3.9
+psycopg==3.3.10
     # via -r requirements/base.in
-psycopg-c==3.3.9
+psycopg-c==3.3.10
     # via psycopg
 pycparser==3.12
     # via cffi
@@ -129,7 +129,7 @@ typing-inspection==0.4.5
     # via pydantic
 urllib3==2.8.0
     # via requests
-wagtail==8.1
+wagtail==8.1.1
     # via -r requirements/base.in
 whitenoise==6.12.0
     # via -r requirements/base.in

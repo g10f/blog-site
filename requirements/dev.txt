@@ -36,7 +36,7 @@ charset-normalizer==3.5.2
     #   requests
 click==8.5.0
     # via pip-tools
-cryptography==50.0.2
+cryptography==51.0.1
     # via
     #   -c requirements/base.txt
     #   mozilla-django-oidc
@@ -163,11 +163,11 @@ pillow-heif==1.9.0
     #   willow
 pip-tools==7.7.0
     # via -r requirements/dev.in
-psycopg==3.3.9
+psycopg==3.3.10
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
-psycopg-c==3.3.9
+psycopg-c==3.3.10
     # via
     #   -c requirements/base.txt
     #   psycopg
@@ -231,7 +231,7 @@ urllib3==2.8.0
     # via
     #   -c requirements/base.txt
     #   requests
-wagtail==8.1
+wagtail==8.1.1
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
