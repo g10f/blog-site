@@ -1,12 +1,13 @@
 import json
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from wagtail.admin.rich_text.converters.contentstate import ContentstateConverter
 from wagtail.admin.rich_text import get_rich_text_editor_widget
-from wagtail.models import Page
+from wagtail.models import Page, Site
 
 from blogsite.blog.campai_text import campai_details_html
-from blogsite.blog.models import BlogIndexPage, EventPage, campai_details_body, stream_content
+from blogsite.blog.models import (BlogIndexPage, EventIndexPage, EventPage, EventTemplate, campai_details_body,
+                                  stream_content, update_or_create_event_from_campai)
 
 
 class CampaiDetailsTest(TestCase):
@@ -67,3 +68,53 @@ class CampaiDetailsBodyTest(TestCase):
 
     def test_no_details_give_an_empty_body(self):
         self.assertEqual(json.loads(campai_details_body({"info": {}})), [])
+
+
+class CampaiEventTemplateTest(TestCase):
+    """The template of a campai event is named by the category "Vorlage:<name>", without it by the campai title."""
+
+    @classmethod
+    def setUpTestData(cls):
+        root = Page.get_first_root_node()
+        home = root.add_child(instance=Page(title="Home", slug="home-template-test"))
+        cls.site = Site.objects.create(hostname="template-test.example.com", root_page=home, site_name="Test")
+        cls.event_index = home.add_child(instance=EventIndexPage(title="Events", slug="events-template-test"))
+        cls.template = EventTemplate.objects.create(site=cls.site, name="Schreibwerkstatt – Modul 2")
+
+    def sync(self, campai_id, title, categories):
+        event_data = {
+            "_id": campai_id,
+            "info": {"title": title, "description": "", "details": "", "categories": categories},
+            "offer": {"rates": [], "availability": {"toType": "start"}},
+            "period": {"from": "2027-01-16T09:00:00+01:00", "to": "2027-01-16T16:00:00+01:00"},
+            "settings": {"maxAttendees": 12},
+            "cancelation": None,
+            "statistics": {"confirmed": 0},
+        }
+        with override_settings(CAMPAI_EVENT_INDEX_PAGE_ID=self.event_index.pk):
+            update_or_create_event_from_campai(event_data)
+        return EventPage.objects.get(campai_event_id=campai_id)
+
+    def test_template_from_category(self):
+        page = self.sync("e1", "Schreibwerkstatt – Modul 2, 16.01.2027 Hannover",
+                         [{"name": "Ort:Hannover"}, {"name": "Vorlage: Schreibwerkstatt – Modul 2"}])
+        self.assertEqual(page.event_template, self.template)
+        # titled like the template, the date and location are shown on the page anyway
+        self.assertEqual(page.title, "Schreibwerkstatt – Modul 2")
+
+    def test_two_events_of_one_template(self):
+        first = self.sync("e1", "Schreibwerkstatt – Modul 2, 16.01.2027", [{"name": "Vorlage:Schreibwerkstatt – Modul 2"}])
+        second = self.sync("e2", "Schreibwerkstatt – Modul 2, 20.03.2027", [{"name": "Vorlage:Schreibwerkstatt – Modul 2"}])
+        self.assertEqual(first.event_template, self.template)
+        self.assertEqual(second.event_template, self.template)
+        self.assertNotEqual(first.slug, second.slug)
+
+    def test_template_from_title_without_category(self):
+        page = self.sync("e1", "Schreibwerkstatt – Modul 2", [])
+        self.assertEqual(page.event_template, self.template)
+        self.assertEqual(page.title, "Schreibwerkstatt – Modul 2")
+
+    def test_no_template(self):
+        page = self.sync("e1", "Rhetorik, 06.02.2027", [{"name": "Vorlage:Rhetorik"}])
+        self.assertIsNone(page.event_template)
+        self.assertEqual(page.title, "Rhetorik, 06.02.2027")

@@ -768,7 +768,17 @@ def update_or_create_event_from_campai(event_data):
             changed_fields.append(field_name)
 
     def get_event_template():
-        return EventTemplate.objects.filter(site=site, locale=locale, name=event_data["info"]["title"]).first()
+        # The category "Vorlage:<name>" names the template, so that the campai title is free to tell events of the
+        # same template apart (e.g. with the date), which bookings and invoices in campai only show by the title.
+        # Without the category the template is the one named like the campai title.
+        template_tag = "Vorlage:"
+        template_category = next(filter(lambda x: x["name"].startswith(template_tag),
+                                        event_data["info"].get("categories") or []), None)
+        if template_category is not None:
+            name = template_category["name"][len(template_tag):].strip()
+        else:
+            name = event_data["info"]["title"]
+        return EventTemplate.objects.filter(site=site, locale=locale, name=name).first()
 
     def price(name):
         if event_data["offer"]["rates"]:
@@ -823,8 +833,14 @@ def update_or_create_event_from_campai(event_data):
     else:
         update_field("is_cancelled", False)
 
-    update_field("title", event_data["info"]["title"])
-    update_field("event_template", get_event_template())
+    event_template = get_event_template()
+    # With a template the page is titled like it: date and location are shown on the page anyway, and a campai title
+    # with the date (see get_event_template) would show them twice.
+    if event_template is not None:
+        update_field("title", event_template.name)
+    else:
+        update_field("title", event_data["info"]["title"])
+    update_field("event_template", event_template)
     def update_body(new_body):
         # compared by content: the stored body is a StreamValue with ids, the new one JSON; compared as they are,
         # they always differ, and every sync would save a new revision
