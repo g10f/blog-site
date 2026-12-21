@@ -22,7 +22,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.safestring import mark_safe
 from django.utils.html import format_html
-from django.utils.text import slugify
+from django.utils.text import Truncator, slugify
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 from modelcluster.contrib.taggit import ClusterTaggableManager
@@ -153,6 +153,12 @@ class BlogPage(Page):
         for tag in tags:
             tag.url = urljoin(self.get_parent().get_url_parts()[2], f'tags/{tag.slug}/')
         return tags
+
+    @property
+    def meta_description(self):
+        # The description for search engines and link previews: the search description of the page, else its
+        # introduction. Without one the meta tag is empty, which search engines and Wagtail's checks report.
+        return self.search_description or Truncator(self.introduction).chars(200)
 
     def get_cached_paths(self):
         # Yield the main URL
@@ -389,6 +395,12 @@ class EventPage(BlogPage):
         for tag in tags:
             tag.url = urljoin(self.get_parent().get_url_parts()[2], f'tags/{tag.slug}/')
         return tags
+
+    @property
+    def meta_description(self):
+        # an event with a template takes its introduction from the template (see the page templates)
+        introduction = self.introduction or (self.event_template.introduction if self.event_template else "")
+        return self.search_description or Truncator(introduction).chars(200)
 
     @property
     def is_waitlist_only(self):

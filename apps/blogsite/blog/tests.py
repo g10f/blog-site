@@ -267,3 +267,10 @@ class FreezeEventPageTest(TestCase):
         page.refresh_from_db()
         self.assertIsNone(page.event_template)
         self.assertEqual(page.introduction, "Lernziele")
+
+    def test_meta_description(self):
+        page = self.sync(self.event_data("upcoming", "2099-01-16T09:00:00+01:00", "2099-01-16T15:00:00+01:00"))
+        # from the template, the page has no introduction of its own
+        self.assertEqual(page.meta_description, "Lernziele")
+        page.search_description = "Für Suchmaschinen"
+        self.assertEqual(page.meta_description, "Für Suchmaschinen")
