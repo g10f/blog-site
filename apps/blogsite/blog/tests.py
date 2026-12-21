@@ -1,4 +1,5 @@
 import json
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -9,7 +10,7 @@ from wagtail.models import Page, Site
 
 from blogsite.blog.campai_text import campai_details_html
 from blogsite.blog.models import (BlogIndexPage, EventIndexPage, EventPage, EventTemplate, campai_details_body,
-                                  stream_content, update_or_create_event_from_campai)
+                                  freeze_past_event_pages, stream_content, update_or_create_event_from_campai)
 
 
 class CampaiDetailsTest(TestCase):
@@ -131,3 +132,138 @@ class CampaiEventTemplateTest(TestCase):
         page = self.sync("e1", "Rhetorik, 06.02.2027", [{"name": "Vorlage:Rhetorik"}])
         self.assertIsNone(page.event_template)
         self.assertEqual(page.title, "Rhetorik, 06.02.2027")
+
+
+class FreezeEventPageTest(TestCase):
+    """A past event page gets the content of its template and is unlinked, so that a revised template doesn't change it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        root = Page.get_first_root_node()
+        home = root.add_child(instance=Page(title="Home", slug="home-freeze-test"))
+        cls.site = Site.objects.create(hostname="freeze-test.example.com", root_page=home, site_name="Test")
+        cls.event_index = home.add_child(instance=EventIndexPage(title="Events", slug="events-freeze-test"))
+
+    def setUp(self):
+        self.template = EventTemplate.objects.create(
+            site=self.site, name="Schreibwerkstatt - Modul 2", subtitle="Eine gute Rede schreiben",
+            introduction="Lernziele", additional_infos="<p>Zielgruppe</p>",
+            body=json.dumps([{"type": "paragraph_block", "value": "<p>Alter Text</p>"}]))
+        self.template.tags.add("Schreibwerkstatt")
+        self.template.save()
+
+    def event_data(self, campai_id, start, end):
+        return {
+            "_id": campai_id,
+            "info": {"title": "Schreibwerkstatt - Modul 2", "description": "Kurz", "details": "Details aus Campai",
+                     "categories": [{"name": "Vorlage:schreibwerkstatt-modul-2"}]},
+            "offer": {"rates": [], "availability": {"toType": "start"}},
+            "period": {"from": start, "to": end},
+            "settings": {"maxAttendees": 12},
+            "cancelation": None,
+            "statistics": {"confirmed": 3},
+        }
+
+    def sync(self, event_data):
+        with override_settings(CAMPAI_EVENT_INDEX_PAGE_ID=self.event_index.pk):
+            update_or_create_event_from_campai(event_data)
+        return EventPage.objects.get(campai_event_id=event_data["_id"])
+
+    def test_past_event_keeps_its_text(self):
+        page = self.sync(self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        self.assertEqual(page.event_template, self.template)
+        upcoming = self.sync(self.event_data("upcoming", "2099-01-16T09:00:00+01:00", "2099-01-16T15:00:00+01:00"))
+
+        freeze_past_event_pages()
+        page.refresh_from_db()
+        self.assertIsNone(page.event_template)
+        self.assertEqual(page.subtitle, "Eine gute Rede schreiben")
+        self.assertEqual(page.introduction, "Lernziele")
+        self.assertEqual(page.additional_infos, "<p>Zielgruppe</p>")
+        self.assertEqual(stream_content(page.body), [("paragraph_block", "<p>Alter Text</p>")])
+        self.assertEqual([tag.name for tag in page.tags.all()], ["Schreibwerkstatt"])
+        self.assertTrue(page.live)
+        self.assertFalse(page.has_unpublished_changes)
+
+        # the template is revised: the past page keeps the old text, the coming one shows the new
+        self.template.introduction = "Neuer Text"
+        self.template.save()
+        page = self.sync(self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        self.assertIsNone(page.event_template)
+        self.assertEqual(page.introduction, "Lernziele")
+        self.assertEqual(stream_content(page.body), [("paragraph_block", "<p>Alter Text</p>")])
+        upcoming.refresh_from_db()
+        self.assertEqual(upcoming.event_template, self.template)
+        self.assertEqual(upcoming.introduction, "")
+
+    def test_own_content_of_the_page_wins(self):
+        page = self.sync(self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        page.subtitle = "Eigener Untertitel"
+        page.save_revision().publish()
+
+        freeze_past_event_pages()
+        page.refresh_from_db()
+        self.assertEqual(page.subtitle, "Eigener Untertitel")
+        self.assertEqual(page.introduction, "Lernziele")
+
+    def test_attendees_of_a_past_event_are_still_updated(self):
+        data = self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00")
+        self.sync(data)
+        freeze_past_event_pages()
+        data["statistics"]["confirmed"] = 5
+        data["info"]["title"] = "Anderer Titel"
+        page = self.sync(data)
+        self.assertEqual(page.confirmed_attendees, 5)
+        self.assertEqual(page.title, "Schreibwerkstatt - Modul 2")
+
+    def test_page_offline_stays_offline(self):
+        page = self.sync(self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        page.unpublish()
+
+        freeze_past_event_pages()
+        page.refresh_from_db()
+        self.assertFalse(page.live)
+        self.assertEqual(page.event_template, self.template)
+
+    def test_draft_gets_the_content_too(self):
+        page = self.sync(self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        page.subtitle = "Entwurf"
+        page.save_revision()
+
+        freeze_past_event_pages()
+        page.refresh_from_db()
+        self.assertIsNone(page.event_template)
+        self.assertEqual(page.subtitle, "Eine gute Rede schreiben")
+        self.assertTrue(page.has_unpublished_changes)
+        draft = page.get_latest_revision_as_object()
+        self.assertIsNone(draft.event_template)
+        self.assertEqual(draft.subtitle, "Entwurf")
+        self.assertEqual(draft.introduction, "Lernziele")
+        self.assertEqual([tag.name for tag in draft.tags.all()], ["Schreibwerkstatt"])
+
+    def test_second_run_adds_no_revision(self):
+        page = self.sync(self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        freeze_past_event_pages()
+        revisions = page.revisions.count()
+        freeze_past_event_pages()
+        self.sync(self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        self.assertEqual(page.revisions.count(), revisions)
+
+    def test_failure_leaves_no_revision(self):
+        page = self.sync(self.event_data("past", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        revisions = page.revisions.count()
+        with mock.patch("wagtail.models.Revision.publish", side_effect=RuntimeError("publish failed")), \
+                self.assertLogs("blogsite.blog.models", level="ERROR"):
+            freeze_past_event_pages()
+        page.refresh_from_db()
+        self.assertEqual(page.event_template, self.template)
+        self.assertEqual(page.revisions.count(), revisions)
+
+    def test_event_moved_into_the_past_is_frozen(self):
+        page = self.sync(self.event_data("moved", "2099-01-16T09:00:00+01:00", "2099-01-16T15:00:00+01:00"))
+        page = self.sync(self.event_data("moved", "2025-10-26T09:00:00+01:00", "2025-10-26T15:00:00+01:00"))
+        self.assertEqual(page.end_date.year, 2025)
+        freeze_past_event_pages()
+        page.refresh_from_db()
+        self.assertIsNone(page.event_template)
+        self.assertEqual(page.introduction, "Lernziele")

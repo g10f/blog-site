@@ -10,7 +10,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils.timezone import localtime, now
 
-from blogsite.blog.models import EventPage, update_or_create_event_from_campai
+from blogsite.blog.models import EventPage, freeze_past_event_pages, update_or_create_event_from_campai
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,9 @@ class Command(BaseCommand):
         for event_page in deleted_events:
             logger.info(f'unpublish {event_page}, the event has been deleted in campai')
             event_page.unpublish()
+
+        # after the sync, so that an event which has just ended is frozen with its last content
+        freeze_past_event_pages()
 
     def get_events(self):
         # Returns the events of the last SYNC_PAST_DAYS and in the future, or None if the list is not complete.

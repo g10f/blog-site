@@ -12,7 +12,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.db.models.signals import pre_delete
 from django.dispatch import receiver
@@ -764,6 +764,60 @@ def stream_content(value):
     return [(block["type"], block["value"]) for block in blocks]
 
 
+def freeze_event_page(event_page):
+    """
+    Copies the content of the event template into an event page which is over, and unlinks the template.
+
+    While an event is ahead, its page shows the template, so that a revised template reaches all coming events. A
+    past event keeps the text it was held with: a later revision of the template must not change it. The page's own
+    fields win over the template's in the page templates already, so only the empty ones are filled.
+    """
+    template = event_page.event_template
+    if template is None:
+        return
+
+    def copy_template(page):
+        if not page.subtitle:
+            page.subtitle = template.subtitle
+        if not page.introduction:
+            page.introduction = template.introduction
+        if not page.additional_infos:
+            page.additional_infos = template.additional_infos
+        if not stream_content(page.body):
+            page.body = json.dumps([{"type": block_type, "value": value}
+                                    for block_type, value in stream_content(template.body)])
+        if page.image is None:
+            page.image = template.image
+        if not page.tags.exists():
+            page.tags.add(*template.tags.all())
+        page.event_template = None
+
+    # Like the campai sync: an editor's draft gets the same changes on top as a new draft revision.
+    draft = event_page.get_latest_revision_as_object() if event_page.has_unpublished_changes else None
+    copy_template(event_page)
+    event_page.save_revision(log_action=True).publish()
+    if draft is not None:
+        copy_template(draft)
+        draft.save_revision()
+    logger.info(f'froze {event_page} with the content of the event template {template}')
+
+
+def freeze_past_event_pages():
+    # All live event pages which are over and still show a template, also the ones without campai and the ones the
+    # campai sync doesn't see anymore. Pages which are not live are left alone: freezing publishes a revision, and a
+    # page taken offline (e.g. by the sync, after its event was deleted in campai) must stay offline. Such a page is
+    # frozen by the first run after it has been published again.
+    for event_page in EventPage.objects.live().filter(event_template__isnull=False, end_date__lt=now()):
+        try:
+            # all or nothing per page: a failure must not leave a new revision while the page still has its template,
+            # which would add a revision with every run
+            with transaction.atomic():
+                freeze_event_page(event_page)
+        except Exception as e:
+            # one broken page doesn't stop the others
+            logger.exception(e)
+
+
 def update_or_create_event_from_campai(event_data):
     # event_data is an event of the campai event list
     event_index = None  # only set for a new event_page, which is added to this EventIndexPage at the end
@@ -849,6 +903,25 @@ def update_or_create_event_from_campai(event_data):
     # before the content, so that a published revision keeps the new statistics
     was_waitlist_only = event_page.is_waitlist_only
     statistics_changed = update_campai_statistics(event_page, event_data)
+
+    # The content of a page whose event is over is frozen (see freeze_event_page): the sync doesn't touch it anymore,
+    # otherwise it would link the template again or overwrite the copied content with the one from campai.
+    # Only the number of attendees is still kept up to date (above).
+    end_date = parse_datetime(event_data["period"]["to"])
+    if event_index is None and end_date < now():
+        # The dates are still taken over, so that an event moved into the past in campai is frozen (with the start
+        # date too, a page ending before it starts can't be saved). Like the statistics without a revision: nothing
+        # else of the content changes.
+        # An event which is over is not moved again in campai but created anew: moved into the future again, it would
+        # get its template back and lose the copied introduction and body (the old revision keeps them).
+        start_date = parse_datetime(event_data["period"]["from"])
+        if (event_page.start_date, event_page.end_date) != (start_date, end_date):
+            EventPage.objects.filter(pk=event_page.pk).update(start_date=start_date, end_date=end_date)
+        if statistics_changed:
+            batch = PurgeBatch()
+            batch.add_page(event_page)
+            batch.purge()
+        return
 
     # only set, an editor resets it in the admin
     if (event_data.get("statistics") or {}).get("waitlisted", 0) >= settings.CAMPAI_MAX_WAITLISTED:
