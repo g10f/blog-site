@@ -488,3 +488,12 @@ msgstr ""
 
 msgid "campai key (category \"Vorlage:\")"
 msgstr "Campai-Schlüssel (Kategorie „Vorlage:“)"
+
+msgid ""
+"campai key: <strong>{key}</strong>. Enter it in campai as category \"Vorlage:"
+"{key}\". It changes with the name: after renaming, change the category of the "
+"campai events as well."
+msgstr ""
+"Campai-Schlüssel: <strong>{key}</strong>. In Campai als Kategorie „Vorlage:"
+"{key}“ eintragen. Er ändert sich mit dem Namen: Nach dem Umbenennen auch die "
+"Kategorie der Seminare in Campai ändern."

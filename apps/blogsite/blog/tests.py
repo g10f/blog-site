@@ -1,8 +1,10 @@
 import json
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from wagtail.admin.rich_text.converters.contentstate import ContentstateConverter
 from wagtail.admin.rich_text import get_rich_text_editor_widget
+from wagtail.admin.panels import get_edit_handler
 from wagtail.models import Page, Site
 
 from blogsite.blog.campai_text import campai_details_html
@@ -113,6 +115,12 @@ class CampaiEventTemplateTest(TestCase):
     def test_key(self):
         self.assertEqual(self.template.campai_key(), "schreibwerkstatt-modul-2")
         self.assertEqual(EventTemplate(name="Öffentlichkeitsarbeit").campai_key(), "öffentlichkeitsarbeit")
+
+    def test_key_in_form(self):
+        form_class = get_edit_handler(EventTemplate).get_form_class()
+        user = get_user_model().objects.create_superuser("admin", "admin@example.com", "password")
+        form = form_class(instance=self.template, for_user=user)
+        self.assertIn("<strong>schreibwerkstatt-modul-2</strong>", str(form.fields["name"].help_text))
 
     def test_template_from_title_without_category(self):
         page = self.sync("e1", "Schreibwerkstatt - Modul 2", [])

@@ -21,6 +21,7 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 from django.utils.text import slugify
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
@@ -240,6 +241,18 @@ class EventPageForm(WagtailAdminPageForm):
         return cleaned_data
 
 
+class EventTemplateForm(SiteFieldForm):
+    # Shows the campai key under the name: renaming the template changes the key, and campai events naming the old
+    # key in their category "Vorlage:" lose the template.
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if 'name' in self.fields and self.instance.name:
+            self.fields['name'].help_text = format_html(
+                _('campai key: <strong>{key}</strong>. Enter it in campai as category "Vorlage:{key}". '
+                  'It changes with the name: after renaming, change the category of the campai events as well.'),
+                key=self.instance.campai_key())
+
+
 class EventTemplate(TranslatableMixin, index.Indexed, ClusterableModel):
     site = models.ForeignKey(Site, on_delete=models.CASCADE)
     name = models.CharField("name", max_length=254)
@@ -250,7 +263,7 @@ class EventTemplate(TranslatableMixin, index.Indexed, ClusterableModel):
     body = StreamField(BaseStreamBlock(), verbose_name=_("page body"), blank=True, use_json_field=True)
     tags = ClusterTaggableManager(through=EventTemplateTag, blank=True)
 
-    base_form_class = SiteFieldForm
+    base_form_class = EventTemplateForm
 
     panels = [
         FieldPanel('site'),
