@@ -71,7 +71,7 @@ class CampaiDetailsBodyTest(TestCase):
 
 
 class CampaiEventTemplateTest(TestCase):
-    """The template of a campai event is named by the category "Vorlage:<name>", without it by the campai title."""
+    """The template of a campai event is named by the category "Vorlage:<key>", without it by the campai title."""
 
     @classmethod
     def setUpTestData(cls):
@@ -97,20 +97,25 @@ class CampaiEventTemplateTest(TestCase):
 
     def test_template_from_category(self):
         page = self.sync("e1", "Schreibwerkstatt – Modul 2, 16.01.2027 Hannover",
-                         [{"name": "Ort:Hannover"}, {"name": "Vorlage: Schreibwerkstatt – Modul 2"}])
+                         [{"name": "Ort:Hannover"}, {"name": "Vorlage:schreibwerkstatt-modul-2"}])
         self.assertEqual(page.event_template, self.template)
         # titled like the template, the date and location are shown on the page anyway
         self.assertEqual(page.title, "Schreibwerkstatt – Modul 2")
 
     def test_two_events_of_one_template(self):
-        first = self.sync("e1", "Schreibwerkstatt – Modul 2, 16.01.2027", [{"name": "Vorlage:Schreibwerkstatt – Modul 2"}])
-        second = self.sync("e2", "Schreibwerkstatt – Modul 2, 20.03.2027", [{"name": "Vorlage:Schreibwerkstatt – Modul 2"}])
+        first = self.sync("e1", "Schreibwerkstatt – Modul 2, 16.01.2027", [{"name": "Vorlage:schreibwerkstatt-modul-2"}])
+        # the name instead of the key, with another dash and spaces: the same key
+        second = self.sync("e2", "Schreibwerkstatt – Modul 2, 20.03.2027", [{"name": "Vorlage: Schreibwerkstatt -  Modul 2"}])
         self.assertEqual(first.event_template, self.template)
         self.assertEqual(second.event_template, self.template)
         self.assertNotEqual(first.slug, second.slug)
 
+    def test_key(self):
+        self.assertEqual(self.template.campai_key(), "schreibwerkstatt-modul-2")
+        self.assertEqual(EventTemplate(name="Öffentlichkeitsarbeit").campai_key(), "öffentlichkeitsarbeit")
+
     def test_template_from_title_without_category(self):
-        page = self.sync("e1", "Schreibwerkstatt – Modul 2", [])
+        page = self.sync("e1", "Schreibwerkstatt - Modul 2", [])
         self.assertEqual(page.event_template, self.template)
         self.assertEqual(page.title, "Schreibwerkstatt – Modul 2")
 

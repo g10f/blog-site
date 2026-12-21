@@ -485,3 +485,6 @@ msgstr ""
 "Die Seite „%(title)s“ können Sie nicht löschen oder depublizieren, weil Sie "
 "an dieser Stelle keine Seiten anlegen dürfen. Bitte wenden Sie sich an den "
 "Betreiber der Website."
+
+msgid "campai key (category \"Vorlage:\")"
+msgstr "Campai-Schlüssel (Kategorie „Vorlage:“)"

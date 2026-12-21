@@ -266,6 +266,16 @@ class EventTemplate(TranslatableMixin, index.Indexed, ClusterableModel):
     def __str__(self):
         return self.name
 
+    def campai_key(self):
+        # A campai event names its template with the category "Vorlage:<key>" (see update_or_create_event_from_campai).
+        return campai_template_key(self.name)
+    campai_key.short_description = _('campai key (category "Vorlage:")')
+
+
+def campai_template_key(name):
+    # The key of an event template, made like a page slug, so that dashes, spaces and case don't matter.
+    return slugify(name, allow_unicode=getattr(settings, "WAGTAIL_ALLOW_UNICODE_SLUGS", True))
+
 
 class EventPage(BlogPage):
     """
@@ -768,17 +778,20 @@ def update_or_create_event_from_campai(event_data):
             changed_fields.append(field_name)
 
     def get_event_template():
-        # The category "Vorlage:<name>" names the template, so that the campai title is free to tell events of the
+        # The category "Vorlage:<key>" names the template, so that the campai title is free to tell events of the
         # same template apart (e.g. with the date), which bookings and invoices in campai only show by the title.
-        # Without the category the template is the one named like the campai title.
+        # Without the category the template is the one named like the campai title. Both are compared as keys
+        # (see campai_template_key), so that a different dash or a double space doesn't lose the template.
         template_tag = "Vorlage:"
         template_category = next(filter(lambda x: x["name"].startswith(template_tag),
                                         event_data["info"].get("categories") or []), None)
         if template_category is not None:
-            name = template_category["name"][len(template_tag):].strip()
+            key = campai_template_key(template_category["name"][len(template_tag):])
         else:
-            name = event_data["info"]["title"]
-        return EventTemplate.objects.filter(site=site, locale=locale, name=name).first()
+            key = campai_template_key(event_data["info"]["title"])
+        # a site has a few dozen templates, so they are compared here instead of storing the key
+        templates = EventTemplate.objects.filter(site=site, locale=locale).order_by("pk")
+        return next((template for template in templates if template.campai_key() == key), None)
 
     def price(name):
         if event_data["offer"]["rates"]:

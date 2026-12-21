@@ -20,6 +20,7 @@ def register_viewset():
 class EventTemplateViewSet(SiteFieldSnippetViewSet):
     icon = "code"
     name = "event-template-view-set"
+    list_display = ["name", "campai_key"]
 
 
 register_snippet("blogsite.blog.models.EventTemplate", viewset=EventTemplateViewSet)
