@@ -246,6 +246,17 @@ class SnippetSeparationTest(TwoSitesMixin, TestCase):
         self.assertContains(response, "Site a")
         self.assertNotContains(response, "Site b")
 
+    def test_speakers_are_filtered_by_active(self):
+        site = self.objects["a"][Speaker].site
+        Speaker.objects.create(site=site, first_name="Gustav", last_name="gone", slug="gustav", is_active=False)
+        for value, shown, hidden in (("true", "Bert a", "Gustav gone"), ("false", "Gustav gone", "Bert a")):
+            with self.subTest(is_active=value):
+                response = self.client.get(self.url(Speaker, "list"), {"is_active": value})
+                self.assertContains(response, shown)
+                self.assertNotContains(response, hidden)
+        # another site stays out of reach with the filter too
+        self.assertNotContains(self.client.get(self.url(Speaker, "list"), {"is_active": "true"}), "Bert b")
+
     def people_form(self, site, first_name):
         return {"site": site.pk, "first_name": first_name, "last_name": "Muster", "slug": first_name.lower()}
 

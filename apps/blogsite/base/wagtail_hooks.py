@@ -32,6 +32,7 @@ class SpeakerViewSet(SiteFieldSnippetViewSet):
     icon = "user"
     name = "speaker-view-set"
     list_display = ["__str__", BooleanColumn("is_active", label=_("active"), sort_key="is_active")]
+    more_filter_fields = ["is_active"]
 
 
 class PeopleViewSet(SiteFieldSnippetViewSet):

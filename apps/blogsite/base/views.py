@@ -37,14 +37,14 @@ def sites_of_request(request):
     return Site.objects.filter(pk__in=[site.pk for site in get_sites(request.user)])
 
 
-def get_site_filter_class(the_model):
-    """The filter by site above the list of a snippet, offering only the sites of the user."""
+def get_site_filter_class(the_model, more_fields=()):
+    """The filter by site above the list of a snippet, offering only the sites of the user, and by other fields."""
 
     class SiteFilterSet(WagtailFilterSet):
         site = django_filters.ModelChoiceFilter(queryset=sites_of_request)
 
         class Meta:
-            fields = ["site"]
+            fields = ["site", *more_fields]
             model = the_model
 
     return SiteFilterSet
@@ -156,10 +156,11 @@ class SiteFieldSnippetViewSet(SiteScopedViewSetMixin, SnippetViewSet):
     """Snippets with a field `site` (People, Speaker, SiteLogo, FooterText, EventTemplate)."""
 
     filterset_class = None
+    more_filter_fields = ()  # next to the site
     chooser_viewset_class = SiteScopedSnippetChooserViewSet
 
     def __init__(self, **kwargs):
-        self.filterset_class = get_site_filter_class(kwargs['model'])
+        self.filterset_class = get_site_filter_class(kwargs['model'], self.more_filter_fields)
         super().__init__(**kwargs)
 
 
