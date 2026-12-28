@@ -42,7 +42,8 @@ MODEL_PERMISSIONS = ["wagtailadmin.access_admin", "base.add_people", "base.chang
 EVENT_EDITOR_MODEL_PERMISSIONS = ["wagtailadmin.access_admin",
                                   "base.view_speaker", "base.add_speaker", "base.change_speaker",
                                   "blog.view_eventtemplate", "blog.add_eventtemplate", "blog.change_eventtemplate"]
-EVENT_EDITOR_COLLECTION_PERMISSIONS = ["add_image", "choose_image"]
+# In Wagtail the right to change the pictures of a collection includes deleting them.
+EVENT_EDITOR_COLLECTION_PERMISSIONS = ["add_image", "change_image", "choose_image"]
 
 ADVANCED_GROUP_SUFFIX = " erweitert"
 ADVANCED_ROLE_SUFFIX = "-erweitert"

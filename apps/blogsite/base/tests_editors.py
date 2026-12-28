@@ -439,8 +439,9 @@ class EventEditorGroupTest(TestCase):
             with self.subTest(path=path):
                 self.assertNotEqual(self.client.get(path).status_code, 200)
 
-    def test_pictures_can_be_added_and_chosen(self):
+    def test_pictures_can_be_added_changed_and_chosen(self):
         self.assertTrue(image_policy.user_has_permission(self.user, "add"))
+        self.assertTrue(image_policy.user_has_permission(self.user, "change"))
         self.assertTrue(image_policy.user_has_permission(self.user, "choose"))
         self.assertFalse(document_policy.user_has_permission(self.user, "add"))
 
