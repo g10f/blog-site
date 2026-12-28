@@ -7,7 +7,7 @@ from wagtail.api.v3.auth import BearerTokenAuth
 from wagtail.models import Site
 
 from blogsite.base.models import Speaker
-from blogsite.blog.models import EventTemplate, get_campai_event_index
+from blogsite.blog.models import EventPage, EventTemplate, get_campai_event_index
 
 
 @require_safe
@@ -15,7 +15,8 @@ from blogsite.blog.models import EventTemplate, get_campai_event_index
 def campai_choices(request):
     """The event templates and speakers a campai event can name in its categories, with the keys the sync compares
     (see update_or_create_event_from_campai). The tool that creates the events in campai offers them for selection, so
-    that no event names a speaker or template the website doesn't know.
+    that no event names a speaker or template the website doesn't know. With the addresses of the published event pages, so
+    that the tool can link to them.
 
     Needs a token of Wagtail (manage.py api_tokens, sent as "Authorization: Bearer ...") whose user may view speakers
     and event templates: the list tells which speakers have left and which topics are not announced yet. Wagtail's own
@@ -35,9 +36,11 @@ def campai_choices(request):
 
     templates = EventTemplate.objects.filter(site=site, locale=event_index.locale).order_by("name", "pk")
     speakers = Speaker.objects.filter(site=site).order_by("last_name", "first_name")
+    pages = EventPage.objects.live().public().descendant_of(site.root_page).filter(campai_event_id__isnull=False)
     return JsonResponse({
         "templates": [{"key": template.campai_key, "name": template.name, "subtitle": template.subtitle}
                       for template in templates],
         # with those who are not active any more, because events may still name them
         "speakers": [{"key": speaker.slug, "name": str(speaker), "is_active": speaker.is_active} for speaker in speakers],
+        "events": [{"campai_id": page.campai_event_id, "url": page.get_full_url(request)} for page in pages.order_by("pk")],
     })

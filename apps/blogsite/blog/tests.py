@@ -192,6 +192,11 @@ class CampaiChoicesTest(TestCase):
         Speaker.objects.create(site=cls.site, first_name="Erika", last_name="Ehemals", slug="erika-ehemals", is_active=False)
         Speaker.objects.create(site=cls.other_site, first_name="Other", last_name="Speaker", slug="other-speaker")
 
+        cls.event = cls.event_index.add_child(instance=EventPage(title="Rhetorik", slug="rhetorik", campai_event_id="c1"))
+        cls.event_index.add_child(instance=EventPage(title="Draft", slug="draft", campai_event_id="c2", live=False))
+        cls.event_index.add_child(instance=EventPage(title="Not from campai", slug="own"))
+        other_home.add_child(instance=EventPage(title="Other", slug="other", campai_event_id="c3"))
+
         cls.user = get_user_model().objects.create_user("tool", "tool@example.com")
         cls.view_permissions = Permission.objects.filter(codename__in=["view_speaker", "view_eventtemplate"])
         cls.user.user_permissions.set(cls.view_permissions)
@@ -208,7 +213,9 @@ class CampaiChoicesTest(TestCase):
             "templates": [{"key": "rechte-und-pflichten-von-mandatsträgern",
                            "name": "Rechte und Pflichten von Mandatsträgern", "subtitle": "Kurz"}],
             "speakers": [{"key": "hans-martin-beispiel", "name": "Hans Martin Beispiel", "is_active": True},
-                         {"key": "erika-ehemals", "name": "Erika Ehemals", "is_active": False}]})
+                         {"key": "erika-ehemals", "name": "Erika Ehemals", "is_active": False}],
+            "events": [{"campai_id": "c1", "url": self.event.full_url}]})
+        self.assertTrue(self.event.full_url.startswith("http"))
         self.assertIn("no-store", response["Cache-Control"])
 
     def test_only_with_a_valid_token(self):
