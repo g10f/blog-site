@@ -166,6 +166,7 @@ class CampaiChoicesTest(TestCase):
         EventTemplate.objects.create(site=cls.site, name="Rechte und Pflichten von Mandatsträgern", subtitle="Kurz")
         EventTemplate.objects.create(site=cls.other_site, name="Template of the other site")
         Speaker.objects.create(site=cls.site, first_name="Hans Martin", last_name="Beispiel", slug="hans-martin-beispiel")
+        Speaker.objects.create(site=cls.site, first_name="Erika", last_name="Ehemals", slug="erika-ehemals", is_active=False)
         Speaker.objects.create(site=cls.other_site, first_name="Other", last_name="Speaker", slug="other-speaker")
 
     def get(self, host, api_url="https://campai.example.com/"):
@@ -177,7 +178,8 @@ class CampaiChoicesTest(TestCase):
         self.assertEqual(response.json(), {
             "templates": [{"key": "rechte-und-pflichten-von-mandatsträgern",
                            "name": "Rechte und Pflichten von Mandatsträgern", "subtitle": "Kurz"}],
-            "speakers": [{"key": "hans-martin-beispiel", "name": "Hans Martin Beispiel"}]})
+            "speakers": [{"key": "hans-martin-beispiel", "name": "Hans Martin Beispiel", "is_active": True},
+                         {"key": "erika-ehemals", "name": "Erika Ehemals", "is_active": False}]})
         self.assertIn("no-store", response["Cache-Control"])
 
     def test_not_on_other_sites(self):

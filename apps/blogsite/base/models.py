@@ -119,6 +119,9 @@ class Speaker(TranslatableMixin, index.Indexed, ClusterableModel):
     last_name = models.CharField("last name", max_length=254)
     job_title = models.CharField("job title", blank=True, max_length=254)
     slug = models.SlugField(allow_unicode=True, blank=True, unique=True)
+    # A speaker who has left is not deleted: that would remove him from the pages of the past events as well.
+    is_active = models.BooleanField(_('active'), default=True, help_text=_(
+        'Uncheck for a speaker who holds no more events: not offered for new ones, but still shown on the past ones.'))
     description = wagtail.fields.RichTextField("description", features=['bold', 'italic', 'ol', 'ul', 'hr', 'document-link', 'link'], blank=True)
 
     image = models.ForeignKey('wagtailimages.Image', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
@@ -128,6 +131,7 @@ class Speaker(TranslatableMixin, index.Indexed, ClusterableModel):
         FieldPanel('site'),
         MultiFieldPanel([
             FieldRowPanel([FieldPanel('first_name', classname="col6"), FieldPanel('last_name', classname="col6"), ])], "Name"),
+        FieldPanel('is_active'),
         FieldPanel('gender'),
         FieldPanel('slug'),
         FieldPanel('job_title'),

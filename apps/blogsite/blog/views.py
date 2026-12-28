@@ -28,5 +28,6 @@ def campai_choices(request):
     return JsonResponse({
         "templates": [{"key": template.campai_key(), "name": template.name, "subtitle": template.subtitle}
                       for template in templates],
-        "speakers": [{"key": speaker.slug, "name": str(speaker)} for speaker in speakers],
+        # with those who are not active any more, because events may still name them
+        "speakers": [{"key": speaker.slug, "name": str(speaker), "is_active": speaker.is_active} for speaker in speakers],
     })

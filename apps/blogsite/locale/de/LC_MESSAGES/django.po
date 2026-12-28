@@ -497,3 +497,9 @@ msgstr ""
 "Campai-Schlüssel: <strong>{key}</strong>. In Campai als Kategorie „Vorlage:"
 "{key}“ eintragen. Er ändert sich mit dem Namen: Nach dem Umbenennen auch die "
 "Kategorie der Seminare in Campai ändern."
+
+msgid "active"
+msgstr "aktiv"
+
+msgid "Uncheck for a speaker who holds no more events: not offered for new ones, but still shown on the past ones."
+msgstr "Bei einem Dozenten, der keine Veranstaltungen mehr hält, das Häkchen entfernen: Er wird für neue nicht mehr angeboten, steht aber weiter bei den vergangenen."

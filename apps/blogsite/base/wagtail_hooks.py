@@ -11,6 +11,7 @@ from draftjs_exporter.dom import DOM
 from wagtail import hooks
 from wagtail.admin.rich_text.converters.html_to_contentstate import PageLinkElementHandler
 from wagtail.admin.rich_text.editors.draftail import features as draftail_features
+from wagtail.admin.ui.tables import BooleanColumn
 from wagtail.models import Page
 from wagtail.permissions import register_permission_policy
 from wagtail.rich_text import LinkHandler
@@ -27,6 +28,7 @@ for site_model in (People, Speaker, SiteLogo, FooterText):
 class SpeakerViewSet(SiteFieldSnippetViewSet):
     icon = "user"
     name = "speaker-view-set"
+    list_display = ["__str__", BooleanColumn("is_active", label=_("active"), sort_key="is_active")]
 
 
 class PeopleViewSet(SiteFieldSnippetViewSet):

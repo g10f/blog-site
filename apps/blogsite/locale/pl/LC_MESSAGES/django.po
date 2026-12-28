@@ -451,3 +451,9 @@ msgstr ""
 #: blogsite/blog/models.py
 msgid "waiting list"
 msgstr ""
+
+msgid "active"
+msgstr "aktywny"
+
+msgid "Uncheck for a speaker who holds no more events: not offered for new ones, but still shown on the past ones."
+msgstr "Odznacz, jeśli prelegent nie prowadzi już wydarzeń: nie będzie proponowany do nowych, ale pozostanie widoczny przy minionych."
