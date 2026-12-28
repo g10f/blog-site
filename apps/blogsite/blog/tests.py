@@ -8,6 +8,7 @@ from wagtail.admin.rich_text import get_rich_text_editor_widget
 from wagtail.admin.panels import get_edit_handler
 from wagtail.models import Page, Site
 
+from blogsite.base.models import Speaker
 from blogsite.blog.campai_text import campai_details_html
 from blogsite.blog.models import (BlogIndexPage, EventIndexPage, EventPage, EventTemplate, campai_details_body,
                                   freeze_past_event_pages, stream_content, update_or_create_event_from_campai)
@@ -149,6 +150,41 @@ class CampaiEventTemplateTest(TestCase):
 
         response = self.client.get(self.event_index.get_url(), headers={"host": self.site.hostname})
         self.assertContains(response, '<div class="d-none d-sm-block card-subtitle">Subtitle of the event</div>', html=True)
+
+
+class CampaiChoicesTest(TestCase):
+    """The list of the event templates and speakers for the tool that creates the campai events."""
+
+    @classmethod
+    def setUpTestData(cls):
+        root = Page.get_first_root_node()
+        home = root.add_child(instance=Page(title="Home", slug="home-choices-test"))
+        cls.site = Site.objects.create(hostname="choices-test.example.com", root_page=home, site_name="Test")
+        cls.event_index = home.add_child(instance=EventIndexPage(title="Events", slug="events-choices-test"))
+        other_home = root.add_child(instance=Page(title="Other", slug="other-choices-test"))
+        cls.other_site = Site.objects.create(hostname="other.example.com", root_page=other_home, site_name="Other")
+        EventTemplate.objects.create(site=cls.site, name="Rechte und Pflichten von Mandatsträgern", subtitle="Kurz")
+        EventTemplate.objects.create(site=cls.other_site, name="Template of the other site")
+        Speaker.objects.create(site=cls.site, first_name="Hans Martin", last_name="Beispiel", slug="hans-martin-beispiel")
+        Speaker.objects.create(site=cls.other_site, first_name="Other", last_name="Speaker", slug="other-speaker")
+
+    def get(self, host, api_url="https://campai.example.com/"):
+        with override_settings(CAMPAI_API_URL=api_url, CAMPAI_EVENT_INDEX_PAGE_ID=self.event_index.pk):
+            return self.client.get("/campai/choices.json", headers={"host": host})
+
+    def test_choices_of_the_site(self):
+        response = self.get(self.site.hostname)
+        self.assertEqual(response.json(), {
+            "templates": [{"key": "rechte-und-pflichten-von-mandatsträgern",
+                           "name": "Rechte und Pflichten von Mandatsträgern", "subtitle": "Kurz"}],
+            "speakers": [{"key": "hans-martin-beispiel", "name": "Hans Martin Beispiel"}]})
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_not_on_other_sites(self):
+        self.assertEqual(self.get(self.other_site.hostname).status_code, 404)
+
+    def test_not_without_campai(self):
+        self.assertEqual(self.get(self.site.hostname, api_url="").status_code, 404)
 
 
 class FreezeEventPageTest(TestCase):

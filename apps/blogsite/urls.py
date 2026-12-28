@@ -8,6 +8,7 @@ from wagtail.admin import urls as wagtailadmin_urls
 from wagtail.contrib.sitemaps.views import sitemap
 from wagtail.documents import urls as wagtaildocs_urls
 
+from blogsite.blog.views import campai_choices
 from oidc.views import OIDCLoginView, OIDCLogoutView
 from .search import views as search_views
 
@@ -23,6 +24,7 @@ if getattr(settings, 'OIDC_OP_NAME', ''):
 
 urlpatterns += [
     path('sitemap.xml', sitemap),
+    path('campai/choices.json', campai_choices, name='campai_choices'),
     path('django-admin/', admin.site.urls),
     path('admin/', include(wagtailadmin_urls)),
     path('documents/', include(wagtaildocs_urls)),
