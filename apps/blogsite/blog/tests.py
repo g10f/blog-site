@@ -2,11 +2,13 @@ import json
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from wagtail.admin.rich_text.converters.contentstate import ContentstateConverter
 from wagtail.admin.rich_text import get_rich_text_editor_widget
 from wagtail.admin.panels import get_edit_handler
-from wagtail.models import Page, Site
+from wagtail.models import APIToken, Page, Site
 
 from blogsite.base.models import Speaker
 from blogsite.blog.campai_text import campai_details_html
@@ -114,15 +116,36 @@ class CampaiEventTemplateTest(TestCase):
         self.assertEqual(second.event_template, self.template)
         self.assertNotEqual(first.slug, second.slug)
 
-    def test_key(self):
-        self.assertEqual(self.template.campai_key(), "schreibwerkstatt-modul-2")
-        self.assertEqual(EventTemplate(name="Öffentlichkeitsarbeit").campai_key(), "öffentlichkeitsarbeit")
+    def test_key_is_made_once(self):
+        self.assertEqual(self.template.campai_key, "schreibwerkstatt-modul-2")
+        self.template.name = "Reden schreiben"
+        self.template.full_clean()
+        self.template.save()
+        self.assertEqual(self.template.campai_key, "schreibwerkstatt-modul-2")
+        # a renamed template keeps its events
+        page = self.sync("e1", "Schreibwerkstatt, 16.01.2027", [{"name": "Vorlage:schreibwerkstatt-modul-2"}])
+        self.assertEqual(page.event_template, self.template)
+        self.assertEqual(page.title, "Reden schreiben")
+
+    def test_key_of_a_long_name(self):
+        template = EventTemplate.objects.create(site=self.site, name="Offene Fragestunde für neu gewählte Kommunalpolitiker")
+        self.assertEqual(template.campai_key, "offene-fragestunde-für-neu-gewählte")
+        self.assertEqual(len(EventTemplate.objects.create(site=self.site, name="x" * 100).campai_key), 52)
+
+    def test_same_key(self):
+        # made from the name it gets a number, typed in it is refused
+        same_name = EventTemplate.objects.create(site=self.site, name="Schreibwerkstatt Modul 2")
+        self.assertEqual(same_name.campai_key, "schreibwerkstatt-modul-2-2")
+        same_name.campai_key = "Schreibwerkstatt – Modul 2"
+        with self.assertRaises(ValidationError) as error:
+            same_name.clean()
+        self.assertIn("campai_key", error.exception.message_dict)
 
     def test_key_in_form(self):
         form_class = get_edit_handler(EventTemplate).get_form_class()
         user = get_user_model().objects.create_superuser("admin", "admin@example.com", "password")
         form = form_class(instance=self.template, for_user=user)
-        self.assertIn("<strong>schreibwerkstatt-modul-2</strong>", str(form.fields["name"].help_text))
+        self.assertEqual(form["campai_key"].value(), "schreibwerkstatt-modul-2")
 
     def test_template_from_title_without_category(self):
         page = self.sync("e1", "Schreibwerkstatt - Modul 2", [])
@@ -169,9 +192,15 @@ class CampaiChoicesTest(TestCase):
         Speaker.objects.create(site=cls.site, first_name="Erika", last_name="Ehemals", slug="erika-ehemals", is_active=False)
         Speaker.objects.create(site=cls.other_site, first_name="Other", last_name="Speaker", slug="other-speaker")
 
-    def get(self, host, api_url="https://campai.example.com/"):
+        cls.user = get_user_model().objects.create_user("tool", "tool@example.com")
+        cls.view_permissions = Permission.objects.filter(codename__in=["view_speaker", "view_eventtemplate"])
+        cls.user.user_permissions.set(cls.view_permissions)
+        cls.api_token, cls.token = APIToken.create_token(user=cls.user, name="test")
+
+    def get(self, host, api_url="https://campai.example.com/", token=None):
+        headers = {"host": host, "authorization": f"Bearer {self.token if token is None else token}"}
         with override_settings(CAMPAI_API_URL=api_url, CAMPAI_EVENT_INDEX_PAGE_ID=self.event_index.pk):
-            return self.client.get("/campai/choices.json", headers={"host": host})
+            return self.client.get("/campai/choices.json", headers=headers)
 
     def test_choices_of_the_site(self):
         response = self.get(self.site.hostname)
@@ -181,6 +210,30 @@ class CampaiChoicesTest(TestCase):
             "speakers": [{"key": "hans-martin-beispiel", "name": "Hans Martin Beispiel", "is_active": True},
                          {"key": "erika-ehemals", "name": "Erika Ehemals", "is_active": False}]})
         self.assertIn("no-store", response["Cache-Control"])
+
+    def test_only_with_a_valid_token(self):
+        self.assertEqual(self.get(self.site.hostname, token="").status_code, 401)
+        self.assertEqual(self.get(self.site.hostname, token="wagtail_wrong").status_code, 401)
+        # the login of an administrator is no token
+        self.client.force_login(get_user_model().objects.create_superuser("admin", "admin@example.com", "password"))
+        response = self.get(self.site.hostname, token="")
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn("speakers", response.json())
+
+    def test_revoked_token_and_inactive_user(self):
+        self.user.is_active = False
+        self.user.save()
+        self.assertEqual(self.get(self.site.hostname).status_code, 401)
+        self.user.is_active = True
+        self.user.save()
+        self.assertEqual(self.get(self.site.hostname).status_code, 200)
+        self.api_token.revoke()
+        self.assertEqual(self.get(self.site.hostname).status_code, 401)
+
+    def test_needs_both_permissions(self):
+        for permission in self.view_permissions:
+            self.user.user_permissions.set([permission])
+            self.assertEqual(self.get(self.site.hostname).status_code, 403)
 
     def test_not_on_other_sites(self):
         self.assertEqual(self.get(self.other_site.hostname).status_code, 404)

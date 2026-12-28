@@ -486,20 +486,17 @@ msgstr ""
 "an dieser Stelle keine Seiten anlegen dürfen. Bitte wenden Sie sich an den "
 "Betreiber der Website."
 
-msgid "campai key (category \"Vorlage:\")"
-msgstr "Campai-Schlüssel (Kategorie „Vorlage:“)"
-
-msgid ""
-"campai key: <strong>{key}</strong>. Enter it in campai as category \"Vorlage:"
-"{key}\". It changes with the name: after renaming, change the category of the "
-"campai events as well."
-msgstr ""
-"Campai-Schlüssel: <strong>{key}</strong>. In Campai als Kategorie „Vorlage:"
-"{key}“ eintragen. Er ändert sich mit dem Namen: Nach dem Umbenennen auch die "
-"Kategorie der Seminare in Campai ändern."
-
 msgid "active"
 msgstr "aktiv"
 
 msgid "Uncheck for a speaker who holds no more events: not offered for new ones, but still shown on the past ones."
 msgstr "Bei einem Dozenten, der keine Veranstaltungen mehr hält, das Häkchen entfernen: Er wird für neue nicht mehr angeboten, steht aber weiter bei den vergangenen."
+
+msgid "campai key"
+msgstr "Campai-Schlüssel"
+
+msgid "A campai event names its template with the category \"Vorlage:\" and this key. Leave it empty to make it from the name. Don't change it while events in campai use it."
+msgstr "Ein Seminar in Campai nennt seine Vorlage mit der Kategorie „Vorlage:“ und diesem Schlüssel. Leer lassen, dann wird er aus dem Namen gebildet. Nicht ändern, solange Seminare in Campai ihn verwenden."
+
+msgid "Another event template already has this campai key."
+msgstr "Eine andere Seminarvorlage hat schon diesen Campai-Schlüssel."

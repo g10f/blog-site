@@ -21,7 +21,6 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.safestring import mark_safe
-from django.utils.html import format_html
 from django.utils.text import Truncator, slugify
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
@@ -247,21 +246,18 @@ class EventPageForm(WagtailAdminPageForm):
         return cleaned_data
 
 
-class EventTemplateForm(SiteFieldForm):
-    # Shows the campai key under the name: renaming the template changes the key, and campai events naming the old
-    # key in their category "Vorlage:" lose the template.
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if 'name' in self.fields and self.instance.name:
-            self.fields['name'].help_text = format_html(
-                _('campai key: <strong>{key}</strong>. Enter it in campai as category "Vorlage:{key}". '
-                  'It changes with the name: after renaming, change the category of the campai events as well.'),
-                key=self.instance.campai_key())
+# campai takes 60 characters for a category, here "Vorlage:<key>"
+CAMPAI_KEY_LENGTH = 60 - len("Vorlage:")
 
 
 class EventTemplate(TranslatableMixin, index.Indexed, ClusterableModel):
     site = models.ForeignKey(Site, on_delete=models.CASCADE)
     name = models.CharField("name", max_length=254)
+    # Stored, so that renaming the template doesn't lose the campai events which name it (see
+    # update_or_create_event_from_campai).
+    campai_key = models.SlugField(_('campai key'), allow_unicode=True, blank=True, max_length=CAMPAI_KEY_LENGTH, help_text=_(
+        'A campai event names its template with the category "Vorlage:" and this key. Leave it empty to make it from the '
+        'name. Don\'t change it while events in campai use it.'))
     subtitle = models.CharField(_('subtitle'), blank=True, max_length=255)
     introduction = models.TextField(_('introduction'), help_text='Text to describe the page', blank=True)
     image = models.ForeignKey('wagtailimages.Image', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
@@ -269,11 +265,12 @@ class EventTemplate(TranslatableMixin, index.Indexed, ClusterableModel):
     body = StreamField(BaseStreamBlock(), verbose_name=_("page body"), blank=True, use_json_field=True)
     tags = ClusterTaggableManager(through=EventTemplateTag, blank=True)
 
-    base_form_class = EventTemplateForm
+    base_form_class = SiteFieldForm
 
     panels = [
         FieldPanel('site'),
         FieldPanel('name'),
+        FieldPanel('campai_key'),
         FieldPanel('subtitle'),
         FieldPanel('introduction'),
         FieldPanel('image'),
@@ -285,10 +282,40 @@ class EventTemplate(TranslatableMixin, index.Indexed, ClusterableModel):
     def __str__(self):
         return self.name
 
-    def campai_key(self):
-        # A campai event names its template with the category "Vorlage:<key>" (see update_or_create_event_from_campai).
-        return campai_template_key(self.name)
-    campai_key.short_description = _('campai key (category "Vorlage:")')
+    def clean(self):
+        super().clean()
+        # typed like a name it still works: the sync compares keys
+        self.campai_key = campai_template_key(self.campai_key)
+        if self.campai_key and self._others_of_the_site().filter(campai_key=self.campai_key).exists():
+            raise ValidationError({'campai_key': _('Another event template already has this campai key.')})
+
+    def save(self, *args, **kwargs):
+        if not self.campai_key:
+            self.campai_key = self._free_campai_key()
+        super().save(*args, **kwargs)
+
+    def _others_of_the_site(self):
+        # Wagtail sets the locale of a new template only while it is saved.
+        locale_id = self.locale_id or self.get_default_locale().pk
+        return EventTemplate.objects.filter(site_id=self.site_id, locale_id=locale_id).exclude(pk=self.pk)
+
+    def _free_campai_key(self):
+        used = set(self._others_of_the_site().values_list('campai_key', flat=True))
+        return free_campai_key(campai_template_key(self.name), used)
+
+
+def free_campai_key(key, used):
+    # Shortened to what campai takes, between two words if possible, and with a number if another template has the key.
+    if len(key) > CAMPAI_KEY_LENGTH:
+        shortened = key[:CAMPAI_KEY_LENGTH + 1].rpartition('-')[0]
+        key = shortened or key[:CAMPAI_KEY_LENGTH]
+    key = key or 'template'
+    candidate, number = key, 2
+    while candidate in used:
+        suffix = f'-{number}'
+        candidate = key[:CAMPAI_KEY_LENGTH - len(suffix)] + suffix
+        number += 1
+    return candidate
 
 
 def campai_template_key(name):
@@ -861,16 +888,17 @@ def update_or_create_event_from_campai(event_data):
         # same template apart (e.g. with the date), which bookings and invoices in campai only show by the title.
         # Without the category the template is the one named like the campai title. Both are compared as keys
         # (see campai_template_key), so that a different dash or a double space doesn't lose the template.
+        templates = EventTemplate.objects.filter(site=site, locale=locale).order_by("pk")
         template_tag = "Vorlage:"
         template_category = next(filter(lambda x: x["name"].startswith(template_tag),
                                         event_data["info"].get("categories") or []), None)
         if template_category is not None:
             key = campai_template_key(template_category["name"][len(template_tag):])
-        else:
-            key = campai_template_key(event_data["info"]["title"])
-        # a site has a few dozen templates, so they are compared here instead of storing the key
-        templates = EventTemplate.objects.filter(site=site, locale=locale).order_by("pk")
-        return next((template for template in templates if template.campai_key() == key), None)
+            return templates.filter(campai_key=key).first()
+
+        key = campai_template_key(event_data["info"]["title"])
+        # a site has a few dozen templates, so their names are compared here
+        return next((template for template in templates if campai_template_key(template.name) == key), None)
 
     def price(name):
         if event_data["offer"]["rates"]:

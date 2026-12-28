@@ -457,3 +457,12 @@ msgstr "aktywny"
 
 msgid "Uncheck for a speaker who holds no more events: not offered for new ones, but still shown on the past ones."
 msgstr "Odznacz, jeśli prelegent nie prowadzi już wydarzeń: nie będzie proponowany do nowych, ale pozostanie widoczny przy minionych."
+
+msgid "campai key"
+msgstr "klucz campai"
+
+msgid "A campai event names its template with the category \"Vorlage:\" and this key. Leave it empty to make it from the name. Don't change it while events in campai use it."
+msgstr "Wydarzenie w campai wskazuje swój szablon kategorią „Vorlage:” i tym kluczem. Pozostaw puste, aby utworzyć go z nazwy. Nie zmieniaj go, dopóki używają go wydarzenia w campai."
+
+msgid "Another event template already has this campai key."
+msgstr "Inny szablon wydarzenia ma już ten klucz campai."
