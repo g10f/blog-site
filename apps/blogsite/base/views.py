@@ -12,6 +12,7 @@ from wagtail.admin.filters import WagtailFilterSet
 from wagtail.admin.viewsets.chooser import ChooserViewSet
 from wagtail.models import Site
 from wagtail.permissions import policy_registry
+from wagtail.snippets.bulk_actions.delete import DeleteBulkAction
 from wagtail.snippets.views.snippets import SnippetViewSet
 
 
@@ -53,7 +54,7 @@ class SiteScopedChooserViewMixin:
     """For the views of a chooser: only the objects of the sites of the user can be listed and chosen."""
 
     def get_visible_objects(self, queryset):
-        return get_site_policy(self.model_class).visible_to(self.request.user, queryset)
+        return get_site_policy(self.model_class).choosable_by(self.request.user, queryset)
 
     def get_object_list(self):
         return self.get_visible_objects(super().get_object_list())
@@ -123,6 +124,20 @@ class SiteScopedViewSetMixin:
             return view(request, *args, **kwargs)
 
         return URLPattern(pattern.pattern, guarded_view, pattern.default_args, pattern.name)
+
+
+class SiteScopedDeleteBulkAction(DeleteBulkAction):
+    """
+    Wagtail's page to delete several snippets lists the objects the user may not delete by name, with ?id=all all of
+    them. For the models that belong to a site that would show the registrations and the objects of other sites to
+    everybody with admin access, so they are left out. Registered instead of Wagtail's class in wagtail_hooks.py.
+    """
+
+    def get_actionable_objects(self):
+        objects, context = super().get_actionable_objects()
+        if isinstance(self.permission_policy, SitePermissionPolicy):
+            context = {**context, "items_with_no_access": []}
+        return objects, context
 
 
 class SiteFieldChooserViewSet(SiteScopedChooserViewSetMixin, ChooserViewSet):

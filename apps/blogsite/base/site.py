@@ -79,6 +79,13 @@ class SitePermissionPolicy(ModelPermissionPolicy):
             return queryset
         return self.filter_by_sites(queryset, get_sites(user))
 
+    def choosable_by(self, user, queryset):
+        """
+        The objects offered in a chooser. Wagtail asks for no model permission there: an editor may choose an author
+        for his page without the right to edit authors.
+        """
+        return self.visible_to(user, queryset)
+
     def user_has_permission_for_instance(self, user, action, instance):
         if not super().user_has_permission_for_instance(user, action, instance):
             return False
@@ -93,3 +100,9 @@ class EventPageSitePermissionPolicy(SitePermissionPolicy):
 
     def filter_by_sites(self, queryset, sites):
         return queryset.filter(pages_of_sites(sites, prefix="event__"))
+
+    def choosable_by(self, user, queryset):
+        # Personal data: the chooser would show the names of the registered people to everybody with admin access.
+        if not self.user_has_any_permission(user, ["add", "change", "delete", "view"]):
+            return queryset.none()
+        return super().choosable_by(user, queryset)

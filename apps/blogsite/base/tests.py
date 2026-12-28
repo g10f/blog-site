@@ -205,6 +205,24 @@ class SnippetSeparationTest(TwoSitesMixin, TestCase):
                 self.client.post(f"{url}?id={obj.pk}")
                 self.assertTrue(model.objects.filter(pk=obj.pk).exists())
 
+    def test_bulk_delete_page_does_not_name_objects_out_of_reach(self):
+        for model in SITE_SCOPED:
+            meta = model._meta
+            url = reverse("wagtail_bulk_action", args=(meta.app_label, meta.model_name, "delete"))
+            other = self.objects["b"][model]
+            for ids in ("all", other.pk):
+                with self.subTest(model=meta.label, ids=ids):
+                    self.assertNotContains(self.client.get(f"{url}?id={ids}&next=/admin/"), str(other))
+        # the own ones are still listed
+        self.assertContains(self.client.get(f"{reverse('wagtail_bulk_action', args=('blog', 'eventregistration', 'delete'))}"
+                                            "?id=all&next=/admin/"), "Carla a")
+
+    def test_bulk_delete_page_without_a_permission_for_registrations(self):
+        self.editors["a"].groups.get().permissions.remove(*Permission.objects.filter(
+            content_type=ContentType.objects.get_for_model(EventRegistration)))
+        url = reverse("wagtail_bulk_action", args=("blog", "eventregistration", "delete"))
+        self.assertNotContains(self.client.get(f"{url}?id=all&next=/admin/"), "Carla")
+
     def test_export_contains_only_own_registrations(self):
         response = self.client.get(self.url(EventRegistration, "list") + "?export=csv")
         self.assertEqual(response.status_code, 200)
@@ -291,6 +309,25 @@ class ChooserSeparationTest(TwoSitesMixin, TestCase):
                     self.assertEqual(response.status_code, 200)
                     self.assertContains(response, self.objects["a"][model].last_name)
                     self.assertNotContains(response, f"{self.objects['b'][model].first_name} b")
+
+    def registration_chooser_responses(self, registration):
+        chooser = EventRegistration.snippet_viewset.chooser_viewset
+        return [self.client.get(reverse(chooser.get_url_name("choose"))),
+                self.client.get(reverse(chooser.get_url_name("choose_results"))),
+                self.client.get(reverse(chooser.get_url_name("chosen"), args=(registration.pk,)))]
+
+    def test_registrations_of_another_site_are_not_offered(self):
+        for response in self.registration_chooser_responses(self.objects["b"][EventRegistration]):
+            self.assertNotContains(response, "Carla b", status_code=response.status_code)
+        for response in self.registration_chooser_responses(self.objects["a"][EventRegistration]):
+            self.assertContains(response, "Carla a")
+
+    def test_registrations_are_not_offered_without_a_permission_for_them(self):
+        group = self.editors["a"].groups.get()
+        group.permissions.remove(*Permission.objects.filter(
+            content_type=ContentType.objects.get_for_model(EventRegistration)))
+        for response in self.registration_chooser_responses(self.objects["a"][EventRegistration]):
+            self.assertNotContains(response, "Carla", status_code=response.status_code)
 
     def test_object_of_another_site_can_not_be_chosen(self):
         for model in (People, Speaker):

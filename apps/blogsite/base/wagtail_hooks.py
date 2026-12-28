@@ -6,7 +6,7 @@ from django.utils.translation import gettext_lazy as _
 
 from blogsite.base.models import FooterText, People, SiteLogo, Speaker
 from blogsite.base.site import SitePermissionPolicy
-from blogsite.base.views import SiteFieldSnippetViewSet
+from blogsite.base.views import SiteFieldSnippetViewSet, SiteScopedDeleteBulkAction
 from draftjs_exporter.dom import DOM
 from wagtail import hooks
 from wagtail.admin.rich_text.converters.html_to_contentstate import PageLinkElementHandler
@@ -23,6 +23,9 @@ from wagtail.whitelist import check_url
 # Registered before the viewsets below, as Wagtail requires.
 for site_model in (People, Speaker, SiteLogo, FooterText):
     register_permission_policy(site_model, SitePermissionPolicy(site_model), exact_class=True)
+
+# The last one registered for an action wins: the order puts it after the one of Wagtail.
+hooks.register("register_bulk_action", SiteScopedDeleteBulkAction, order=100)
 
 
 class SpeakerViewSet(SiteFieldSnippetViewSet):

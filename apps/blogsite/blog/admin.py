@@ -5,7 +5,7 @@ from wagtail.admin.panels import ObjectList
 from wagtail.snippets.views.snippets import SnippetViewSet
 
 from blogsite.base.site import get_sites, pages_of_sites, sees_all_sites
-from blogsite.base.views import SiteScopedViewSetMixin
+from blogsite.base.views import SiteScopedSnippetChooserViewSet, SiteScopedViewSetMixin
 from .models import EventRegistration, EventPage
 
 
@@ -70,4 +70,5 @@ class EventRegistrationAdmin(SiteScopedViewSetMixin, SnippetViewSet):
     list_export = ["event", "submit_time", "subject", "name", "email", "telephone", "message", "is_member"]
     list_display = ('submit_time', 'event', 'name', 'email',)
     filterset_class = EventFilter
+    chooser_viewset_class = SiteScopedSnippetChooserViewSet
     edit_handler = ObjectList(EventRegistration.panels, base_form_class=EventRegistrationAdminForm)
