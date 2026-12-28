@@ -386,6 +386,15 @@ class GetSitesTest(TwoSitesMixin, TestCase):
         user = self.user_with_page_permission(Page.get_first_root_node(), "add_page")
         self.assertEqual(get_sites(user), set(Site.objects.all()))
 
+    def test_single_site_is_the_site_of_everybody(self):
+        user = self.user_with_page_permission(self.site("a").root_page, "lock_page")
+        only = self.site("a")
+        Site.objects.exclude(pk=only.pk).delete()
+        self.assertEqual(get_sites(user), {only})
+        user = User.objects.get(pk=user.pk)
+        user.is_active = False
+        self.assertEqual(get_sites(user), frozenset())
+
     def test_inactive_user_has_no_site(self):
         user = User.objects.get(pk=self.editors["a"].pk)
         user.is_active = False

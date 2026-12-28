@@ -22,6 +22,7 @@ def get_sites(user):
     """
     The sites of a user: all for a superuser; otherwise the sites in which he may add, change or publish pages,
     either on a page inside the site or on a page above its root page (e.g. the root of the tree for all sites).
+    With only one site in the instance it is the site of every active user.
     """
     if not hasattr(user, SITES_CACHE_ATTRIBUTE):
         setattr(user, SITES_CACHE_ATTRIBUTE, frozenset(find_sites(user)))
@@ -33,16 +34,20 @@ def find_sites(user):
         return set(Site.objects.all())
     if not user.is_active:
         return set()
+    sites = list(Site.objects.select_related("root_page"))
+    if len(sites) == 1:
+        # Nothing to separate: the model permissions alone decide, so that a group can have snippets without pages.
+        return set(sites)
     pages = {permission.page for permission in page_permission_policy.get_cached_permissions_for_user(user)
              if permission.permission.codename in SITE_PAGE_PERMISSIONS}
-    sites = set()
-    for site in Site.objects.select_related("root_page"):
+    own_sites = set()
+    for site in sites:
         for page in pages:
             page_is_in_site = page.path.startswith(site.root_page.path)
             page_is_above_site = site.root_page.path.startswith(page.path)
             if page_is_in_site or page_is_above_site:
-                sites.add(site)
-    return sites
+                own_sites.add(site)
+    return own_sites
 
 
 def pages_of_sites(sites, prefix=""):

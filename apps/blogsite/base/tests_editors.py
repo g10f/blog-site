@@ -18,10 +18,11 @@ from wagtail.images.tests.utils import get_test_image_file, get_test_image_file_
 from wagtail.models import Collection, GroupPagePermission, Page, Site
 
 from blogsite.base.editors import get_or_create_collection, set_editor_groups
-from blogsite.base.models import FooterText, HomePage, SiteLogo, StandardPage
+from blogsite.base.models import FooterText, HomePage, People, SiteLogo, Speaker, StandardPage
 from blogsite.base.site import get_sites
 from blogsite.base.wagtail_hooks import STRUCTURE_PAGE_MESSAGE
-from blogsite.blog.models import BlogIndexPage, BlogPage
+from blogsite.blog.models import BlogIndexPage, BlogPage, EventRegistration, EventTemplate
+from oidc.backend import AuthenticationBackend
 from oidc.models import RoleGroup
 
 User = get_user_model()
@@ -378,3 +379,87 @@ class SetEditorGroupTest(SiteTemplateMixin, TestCase):
         bare = Site.objects.create(hostname="bare.example.com", root_page=home)
         with self.assertRaisesMessage(ValueError, "has no blog index page"):
             set_editor_groups(bare, "Bare Redaktion", "bare-redaktion", self.collection)
+
+
+class EventEditorGroupTest(TestCase):
+    """The group of set_event_editor_group: speakers and event templates, nothing else."""
+
+    @classmethod
+    def setUpTestData(cls):
+        home = Page.get_first_root_node().add_child(instance=HomePage(title="Home", slug="events-home"))
+        Site.objects.all().delete()
+        cls.site = Site.objects.create(hostname="testserver", root_page=home, is_default_site=True)
+        cls.speaker = Speaker.objects.create(site=cls.site, first_name="Bert", last_name="Brecht")
+        cls.template = EventTemplate.objects.create(site=cls.site, name="Rhetorik")
+        cls.author = People.objects.create(site=cls.site, first_name="Anna", last_name="Autor", slug="anna")
+        cls.set_group()
+        # the login with Keycloak, with the role of the group
+        cls.user = AuthenticationBackend().create_user(
+            {"sub": "1", "preferred_username": "events", "roles": ["Seminarverwaltung"]})
+
+    @staticmethod
+    def set_group(**options):
+        out = StringIO()
+        call_command("set_event_editor_group", group="Seminarverwaltung", role="Seminarverwaltung", stdout=out, **options)
+        return out.getvalue()
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def url(self, model, name, *args):
+        return reverse(model.snippet_viewset.get_url_name(name), args=args)
+
+    def test_speakers_and_templates_can_be_edited_and_added(self):
+        for thing in (self.speaker, self.template):
+            with self.subTest(thing=thing):
+                self.assertContains(self.client.get(self.url(type(thing), "list")), str(thing))
+                self.assertEqual(self.client.get(self.url(type(thing), "edit", thing.pk)).status_code, 200)
+                self.assertEqual(self.client.get(self.url(type(thing), "add")).status_code, 200)
+
+    def test_speaker_is_saved(self):
+        response = self.client.post(self.url(Speaker, "edit", self.speaker.pk), {
+            "site": self.site.pk, "first_name": "Bertolt", "last_name": "Brecht", "slug": self.speaker.slug,
+            "gender": "", "job_title": "", "image": "", "description": "null"})
+        self.assertEqual(response.status_code, 302)
+        self.speaker.refresh_from_db()
+        self.assertEqual(self.speaker.first_name, "Bertolt")
+        self.assertFalse(self.speaker.is_active)
+
+    def test_nothing_is_deleted(self):
+        for thing in (self.speaker, self.template):
+            self.client.post(self.url(type(thing), "delete", thing.pk))
+            self.assertTrue(type(thing).objects.filter(pk=thing.pk).exists())
+
+    def test_nothing_else_can_be_opened(self):
+        for path in (self.url(People, "edit", self.author.pk), self.url(FooterText, "list"),
+                     self.url(EventRegistration, "list"), reverse("wagtailadmin_pages:edit", args=(self.site.root_page_id,)),
+                     reverse("wagtailadmin_pages:add_subpage", args=(self.site.root_page_id,)),
+                     reverse("wagtailusers_users:index"), reverse("wagtaildocs:index"),
+                     reverse("wagtailsites:index"), reverse("admin:index")):
+            with self.subTest(path=path):
+                self.assertNotEqual(self.client.get(path).status_code, 200)
+
+    def test_pictures_can_be_added_and_chosen(self):
+        self.assertTrue(image_policy.user_has_permission(self.user, "add"))
+        self.assertTrue(image_policy.user_has_permission(self.user, "choose"))
+        self.assertFalse(document_policy.user_has_permission(self.user, "add"))
+
+    def test_login_without_the_role_takes_the_rights_away(self):
+        AuthenticationBackend().update_user(self.user, {"sub": "1", "preferred_username": "events", "roles": []})
+        self.assertFalse(self.user.groups.exists())
+
+    def test_run_again_removes_other_rights(self):
+        group = Group.objects.get(name="Seminarverwaltung")
+        group.permissions.add(Permission.objects.get(content_type__app_label="base", codename="delete_speaker"))
+        self.assertIn("REMOVED: base.delete_speaker", self.set_group())
+        self.assertFalse(group.permissions.filter(codename="delete_speaker").exists())
+
+    def test_role_of_another_group_is_refused(self):
+        with self.assertRaisesMessage(CommandError, "already belongs to the group"):
+            call_command("set_event_editor_group", group="Other", role="Seminarverwaltung", stdout=StringIO())
+
+    def test_refused_with_several_sites(self):
+        home = Page.get_first_root_node().add_child(instance=HomePage(title="Second", slug="second"))
+        Site.objects.create(hostname="second.example.com", root_page=home)
+        with self.assertRaisesMessage(CommandError, "only works in an instance with one site"):
+            self.set_group()

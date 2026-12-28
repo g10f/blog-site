@@ -15,13 +15,16 @@ Deleting and unpublishing follow the right to add (wagtail_hooks.py): whoever ma
 not delete or unpublish it either, so an editor can't remove the imprint, an advanced editor can, and only a
 superuser can take the home page of a site offline.
 
+An instance with one site can have a third group, the event editors (set_event_editor_group): speakers and event
+templates without any page. With a second site in the instance this group reaches nothing any more (get_sites).
+
 Everything else (logo, footer, settings, events, registrations) is not given to editors; the operator adds it to
 a group by hand where it is needed. The groups get their members from the roles in Keycloak with the same name
 as their RoleGroups (oidc), at every login.
 """
 from django.contrib.auth.models import Group, Permission
 from django.db import transaction
-from wagtail.models import Collection, GroupCollectionPermission, GroupPagePermission, Page
+from wagtail.models import Collection, GroupCollectionPermission, GroupPagePermission, Page, Site
 
 from blogsite.blog.models import BlogIndexPage
 from oidc.models import RoleGroup
@@ -33,6 +36,13 @@ COLLECTION_PERMISSIONS = ["add_image", "change_image", "choose_image",
                           "add_document", "change_document", "choose_document"]
 SHARED_COLLECTION_PERMISSIONS = ["choose_image", "choose_document"]
 MODEL_PERMISSIONS = ["wagtailadmin.access_admin", "base.add_people", "base.change_people", "base.delete_people"]
+
+# The event editors of an instance with one site: speakers and event templates, and pictures for them; no pages, no
+# registrations. No delete: a deleted speaker or template would vanish from the past events too.
+EVENT_EDITOR_MODEL_PERMISSIONS = ["wagtailadmin.access_admin",
+                                  "base.view_speaker", "base.add_speaker", "base.change_speaker",
+                                  "blog.view_eventtemplate", "blog.add_eventtemplate", "blog.change_eventtemplate"]
+EVENT_EDITOR_COLLECTION_PERMISSIONS = ["add_image", "choose_image"]
 
 ADVANCED_GROUP_SUFFIX = " erweitert"
 ADVANCED_ROLE_SUFFIX = "-erweitert"
@@ -125,6 +135,36 @@ def set_group(group_name, role, site, root_permissions, blog_indexes, collection
     # rights given to the group by hand are gone now: say which, so that nothing is lost unnoticed
     for right in sorted(rights_before - describe_rights(group)):
         done.append(f"  REMOVED: {right}")
+    return done
+
+
+@transaction.atomic
+def set_event_editor_group(group_name, role, collection):
+    """
+    Creates or updates the group of the event editors and sets its rights to exactly EVENT_EDITOR_*. A reset like
+    set_editor_groups(); returns a list of what was done.
+    """
+    if Site.objects.count() != 1:
+        raise ValueError("The event editors have no pages, so with several sites it would not be known which one is "
+                         "theirs (get_sites). This group only works in an instance with one site.")
+    other = RoleGroup.objects.filter(role=role).exclude(group__name=group_name).select_related("group").first()
+    if other is not None:
+        raise ValueError(f"The role {role} already belongs to the group '{other.group}'.")
+
+    group, created = Group.objects.get_or_create(name=group_name)
+    rights_before = describe_rights(group)
+    RoleGroup.objects.update_or_create(group=group, defaults={"role": role, "is_staff": False, "is_superuser": False})
+    GroupPagePermission.objects.filter(group=group).delete()
+    GroupCollectionPermission.objects.filter(group=group).delete()
+    for codename in EVENT_EDITOR_COLLECTION_PERMISSIONS:
+        GroupCollectionPermission.objects.create(group=group, collection=collection,
+                                                 permission=get_collection_permission(codename))
+    group.permissions.set([get_permission(name) for name in EVENT_EDITOR_MODEL_PERMISSIONS])
+
+    rights = describe_rights(group)
+    done = [f"group '{group_name}' {'created' if created else 'updated'}, role {role}"]
+    done += [f"  {right}" for right in sorted(rights)]
+    done += [f"  REMOVED: {right}" for right in sorted(rights_before - rights)]
     return done
 
 
