@@ -133,6 +133,23 @@ class CampaiEventTemplateTest(TestCase):
         self.assertIsNone(page.event_template)
         self.assertEqual(page.title, "Rhetorik, 06.02.2027")
 
+    def test_subtitle_on_index_page(self):
+        # The subtitle of the event is shown, or the one of its template if the event has none.
+        self.template.subtitle = "Subtitle of the template"
+        self.template.save()
+        categories = [{"name": "Vorlage:schreibwerkstatt-modul-2"}]
+        self.sync("e1", "Schreibwerkstatt – Modul 2, 16.01.2027", categories)
+
+        response = self.client.get(self.event_index.get_url(), headers={"host": self.site.hostname})
+        self.assertContains(response, '<div class="d-none d-sm-block card-subtitle">Subtitle of the template</div>', html=True)
+
+        page = self.sync("e2", "Schreibwerkstatt – Modul 2, 20.03.2027", categories)
+        page.subtitle = "Subtitle of the event"
+        page.save_revision().publish()
+
+        response = self.client.get(self.event_index.get_url(), headers={"host": self.site.hostname})
+        self.assertContains(response, '<div class="d-none d-sm-block card-subtitle">Subtitle of the event</div>', html=True)
+
 
 class FreezeEventPageTest(TestCase):
     """A past event page gets the content of its template and is unlinked, so that a revised template doesn't change it."""

@@ -10,7 +10,7 @@
           {% image event.image fill-800x600-c100 format-webp as image %}{% else %}
           {% image event.event_template.image fill-800x600-c100 format-webp as image %}
           {% endif %}
-          {% firstof page.subtitle page.event_template.subtitle as subtitle %}
+          {% firstof event.subtitle event.event_template.subtitle as subtitle %}
           <div class="col-12">
             <div class="card mb-3 shadow">
               <div class="row g-0">
