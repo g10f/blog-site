@@ -4,7 +4,7 @@
 #
 #    pip-compile --output-file=requirements/dev.txt --strip-extras requirements/dev.in
 #
-annotated-types==0.8.0
+annotated-types==0.9.0
     # via
     #   -c requirements/base.txt
     #   pydantic
@@ -12,7 +12,7 @@ anyascii==0.3.3
     # via
     #   -c requirements/base.txt
     #   wagtail
-asgiref==3.13.0
+asgiref==3.14.0
     # via
     #   -c requirements/base.txt
     #   django
@@ -22,7 +22,7 @@ beautifulsoup4==4.15.0
     #   wagtail
 build==1.6.1
     # via pip-tools
-certifi==2026.10.23
+certifi==2026.11.20
     # via
     #   -c requirements/base.txt
     #   requests
@@ -30,11 +30,11 @@ cffi==2.1.1
     # via
     #   -c requirements/base.txt
     #   cryptography
-charset-normalizer==3.5.2
+charset-normalizer==3.5.3
     # via
     #   -c requirements/base.txt
     #   requests
-click==8.5.0
+click==8.5.1
     # via pip-tools
 cryptography==51.0.1
     # via
@@ -44,7 +44,7 @@ defusedxml==0.7.1
     # via
     #   -c requirements/base.txt
     #   willow
-dj-database-url==3.1.2
+dj-database-url==3.2.0
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
@@ -71,11 +71,11 @@ django-filter==26.2
     # via
     #   -c requirements/base.txt
     #   wagtail
-django-modelcluster==6.5
+django-modelcluster==6.5.1
     # via
     #   -c requirements/base.txt
     #   wagtail
-django-ninja==1.7.3
+django-ninja==1.8.0
     # via
     #   -c requirements/base.txt
     #   wagtail
@@ -87,7 +87,7 @@ django-recaptcha==4.1.0
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
-django-stubs-ext==6.1.2
+django-stubs-ext==6.1.4
     # via
     #   -c requirements/base.txt
     #   django-tasks
@@ -108,7 +108,7 @@ djangorestframework==3.18.3
     # via
     #   -c requirements/base.txt
     #   wagtail
-draftjs-exporter==7.3.1
+draftjs-exporter==7.3.2
     # via
     #   -c requirements/base.txt
     #   wagtail
@@ -124,7 +124,7 @@ gunicorn==27.0.1
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
-idna==3.20
+idna==3.22
     # via
     #   -c requirements/base.txt
     #   requests
@@ -132,7 +132,7 @@ laces==0.1.2
     # via
     #   -c requirements/base.txt
     #   wagtail
-markdown==3.11.4
+markdown==3.11.5
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
@@ -148,7 +148,7 @@ openpyxl==3.1.5
     # via
     #   -c requirements/base.txt
     #   wagtail
-packaging==26.3
+packaging==26.4
     # via
     #   build
     #   wheel
@@ -163,11 +163,11 @@ pillow-heif==1.9.0
     #   willow
 pip-tools==7.7.0
     # via -r requirements/dev.in
-psycopg==3.3.10
+psycopg==3.3.11
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
-psycopg-c==3.3.10
+psycopg-c==3.3.11
     # via
     #   -c requirements/base.txt
     #   psycopg
@@ -175,12 +175,12 @@ pycparser==3.12
     # via
     #   -c requirements/base.txt
     #   cffi
-pydantic==2.14.3
+pydantic==2.14.4
     # via
     #   -c requirements/base.txt
     #   django-ninja
     #   wagtail
-pydantic-core==2.50.4
+pydantic-core==2.50.5
     # via
     #   -c requirements/base.txt
     #   pydantic
@@ -198,7 +198,7 @@ requests==2.34.2
     #   -r requirements/base.in
     #   mozilla-django-oidc
     #   wagtail
-soupsieve==4.0.1
+soupsieve==4.1.6
     # via
     #   -c requirements/base.txt
     #   beautifulsoup4
@@ -227,7 +227,7 @@ typing-inspection==0.4.5
     # via
     #   -c requirements/base.txt
     #   pydantic
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   -c requirements/base.txt
     #   requests
