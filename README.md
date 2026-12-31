@@ -71,7 +71,8 @@ A release is a git tag `X.Y.Z`. It is created with `git release` (a small releas
 It writes the new version to `apps/blogsite/__init__.py`, commits it as `release X.Y.Z`, creates the
 tag and pushes both. The CI checks that the tag matches `__version__` and builds the image
 `ghcr.io/g10f/blog-site:X.Y.Z` (and `latest`) natively for amd64 and arm64. A push without a tag does
-not start the CI.
+not start the CI. Pull requests are only tested, and minor and patch updates of Dependabot (of Django and Wagtail
+only patches) are merged when the tests pass; they go live with the next release.
 
 Afterwards `git release` runs `./post-release.sh X.Y.Z`: it waits for the image, then sets the new version
 in the `FROM` line of each theme repository checked out next to this one, commits it and runs

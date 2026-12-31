@@ -8,10 +8,23 @@ on:
 env:
   IMAGE: ghcr.io/g10f/blog-site
 
+# The GITHUB_TOKEN only gets what each job needs. The third-party actions of the build and merge jobs can push the
+# image, but not change the repo (no commits, tags or PR approvals).
+permissions:
+  contents: read
+
 jobs:
+  # The merged updates were tested one by one, here they are tested together. Runs next to the build; without passed tests
+  # the image gets no tag and is not deployed.
+  test:
+    uses: ./.github/workflows/tests.yaml
+
   # Each platform is built natively on its own runner, without QEMU emulation. The images are pushed
   # without tag (by digest) and combined into one multi-platform image in the merge job.
   build:
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         include:
@@ -78,7 +91,10 @@ jobs:
           retention-days: 1
 
   merge:
-    needs: build
+    permissions:
+      contents: read
+      packages: write
+    needs: [build, test]
     runs-on: ubuntu-latest
     steps:
       - name: Download digests

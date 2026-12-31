@@ -1,0 +1,47 @@
+name: pull request
+
+# Tests every PR and merges the ones of Dependabot when the tests pass: minor and patch updates of Python packages and
+# GitHub Actions, and the patch updates of the Docker base image (dependabot.yml proposes no other ones for it).
+# Major updates, and new feature releases of Django and Wagtail, stay for a manual merge. A merge to main deploys nothing, that is done by hand with "git release".
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/tests.yaml
+
+  automerge:
+    needs: test
+    # Only PRs opened by Dependabot and not pushed to by anyone else.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # For a group the update type is the highest one in it. An unknown type is not merged.
+      # Django and Wagtail count a feature release (6.1 to 6.2) as minor: it can remove things and brings migrations, so
+      # only their patches are merged. The commas around the names keep packages like django-taggit out of the comparison.
+      # npm is left out: Dependabot can open security updates for it, but the compiled CSS and JS are committed and
+      # have to be built again by hand.
+      - name: Merge
+        if: >-
+          (steps.metadata.outputs.update-type == 'version-update:semver-patch'
+          || (steps.metadata.outputs.update-type == 'version-update:semver-minor'
+          && !contains(format(', {0},', steps.metadata.outputs.dependency-names), ', django,')
+          && !contains(format(', {0},', steps.metadata.outputs.dependency-names), ', wagtail,')))
+          && contains(fromJSON('["pip", "github_actions", "docker"]'), steps.metadata.outputs.package-ecosystem)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # Only the commit that was tested: if the PR has changed in the meantime, the merge is refused.
+        run: gh pr merge --merge --match-head-commit "$HEAD_SHA" "$PR_URL"
