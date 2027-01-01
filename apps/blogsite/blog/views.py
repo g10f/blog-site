@@ -20,7 +20,7 @@ def campai_choices(request):
 
     Needs a token of Wagtail (manage.py api_tokens, sent as "Authorization: Bearer ...") whose user may view speakers
     and event templates: the list tells which speakers have left and which topics are not announced yet. Wagtail's own
-    API v3 has only pages and sites, so just its login is used here, and the API itself is not switched on."""
+    API v3 has only pages and sites, so just its login is used here; the API itself needs WAGTAIL_API_ENABLED."""
     if not settings.CAMPAI_API_URL:
         raise Http404("This website shows no campai events.")
     # sets request.user to the user of the token; the login of the admin doesn't count here

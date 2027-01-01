@@ -30,6 +30,7 @@ from modelcluster.models import ClusterableModel
 from taggit.models import Tag, TaggedItemBase
 from wagtail.admin.forms import WagtailAdminPageForm
 from wagtail.admin.panels import FieldPanel, InlinePanel, FieldRowPanel
+from wagtail.api import APIField
 from wagtail.contrib.frontend_cache.utils import PurgeBatch
 from wagtail.contrib.routable_page.models import RoutablePageMixin, path
 from wagtail.fields import StreamField
@@ -127,6 +128,10 @@ class BlogPage(Page):
         index.SearchField('body'),
         index.SearchField('authors'),
     ]
+    # The fields Wagtail's API can read and write. An article made there has no author and no image yet, an editor adds
+    # them before publishing.
+    api_fields = [APIField(name, writable=True)
+                  for name in ('subtitle', 'introduction', 'body', 'date_published', 'tags')]
     tag = None
 
     def authors(self):
@@ -367,6 +372,12 @@ class EventPage(BlogPage):
             index.SearchField('additional_infos'),
             index.SearchField('body'), ]),
     ]
+
+    # The fields of an event from campai stay read-only in the API too, see EventPageForm.
+    api_fields = BlogPage.api_fields + [
+        APIField(name, writable=True)
+        for name in ('start_date', 'end_date', 'location', 'max_participants', 'price', 'price_reduced', 'is_registration_open',
+                     'registration_end_date', 'with_registration_form', 'additional_infos')]
 
     class Meta:
         verbose_name = _('Event')

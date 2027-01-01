@@ -70,6 +70,12 @@ CAMPAI_BOOKING_CLOSE_HOURS = int(os.getenv('CAMPAI_BOOKING_CLOSE_HOURS', '0'))
 # EventIndexPage for new campai events, needed if there is more than one EventIndexPage
 CAMPAI_EVENT_INDEX_PAGE_ID = os.getenv('CAMPAI_EVENT_INDEX_PAGE_ID')
 
+# Wagtail's API v3 at /api/v3/, to create and change pages with a token of Wagtail. Off by default, because most of the
+# websites don't need it and the live pages can also be read there without a token.
+WAGTAIL_API_ENABLED = os.getenv('WAGTAIL_API_ENABLED', 'False').lower() in ('true', '1', 't')
+# no public description of the API
+WAGTAILAPI_DOCS_ENABLED = False
+
 # Application definition
 INSTALLED_APPS = [
     'blogsite',

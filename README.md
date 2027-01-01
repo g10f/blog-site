@@ -34,6 +34,7 @@ The settings are read from environment variables, the most important ones:
 | `WAGTAIL_CONTENT_LANGUAGES`        | languages, default `en,English;de,German;pl,Polish`           |
 | `OIDC_OP_*`, `OIDC_RP_*`           | OpenID Connect login for the admin                            |
 | `CAMPAI_*`                         | event booking with Campai                                     |
+| `WAGTAIL_API_ENABLED`              | Wagtail's API v3 at `/api/v3/`, default `False`               |
 | `EMAIL_HOST`, `DEFAULT_FROM_EMAIL` | mail server and sender                                        |
 
 See `apps/blogsite/settings/base.py` and `production.py` for all variables.

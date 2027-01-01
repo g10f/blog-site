@@ -15,6 +15,7 @@ from modelcluster.fields import ParentalKey
 from modelcluster.models import ClusterableModel
 from wagtail.admin.panels import FieldPanel, MultiFieldPanel, PageChooserPanel, FieldRowPanel, InlinePanel, \
     PublishingPanel
+from wagtail.api import APIField
 from wagtail.contrib.forms.forms import FormBuilder
 from wagtail.contrib.forms.models import AbstractEmailForm, AbstractFormField
 from wagtail.contrib.frontend_cache.utils import PurgeBatch
@@ -277,12 +278,15 @@ class StandardPage(Page):
     content_panels = Page.content_panels + [FieldPanel('introduction'), FieldPanel('body'), FieldPanel('image'), ]
 
     search_fields = Page.search_fields + [index.SearchField('introduction'), index.SearchField('body'), ]
+    # the fields Wagtail's API can read and write, besides the title, slug and description of every page
+    api_fields = [APIField('introduction', writable=True), APIField('body', writable=True)]
 
 
 class TwoColumnsPage(StandardPage):
     right_body = StreamField(BaseStreamBlock(), verbose_name="Right Page body", blank=True, use_json_field=True)
     content_panels = Page.content_panels + [FieldPanel('introduction'), FieldPanel('image'), FieldPanel('body'), FieldPanel('right_body')]
     search_fields = Page.search_fields + [index.SearchField('introduction'), index.SearchField('body'), index.SearchField('right_body'),]
+    api_fields = StandardPage.api_fields + [APIField('right_body', writable=True)]
 
 
 class PersonsPage(Page):
